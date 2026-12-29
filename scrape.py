@@ -15,8 +15,8 @@ from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
 
 CHANNEL = 'afishavilnius'
-PAGES = 30          # около 20 постов на странице
-DAYS_AHEAD = 14
+PAGES = 60          # около 20 постов на странице
+DAYS_AHEAD = 33
 MIN_EVENTS = 5      # меньше - считаем сбоем и старый файл не трогаем
 
 MONTHS = {m: i + 1 for i, m in enumerate(
@@ -348,5 +348,5 @@ if __name__ == '__main__':
           'без цены:', sum(e['price'] is None and not e['price_text'] for e in events))
     if len(events) < MIN_EVENTS:
         sys.exit('Слишком мало событий, events.json не изменён')
-    with open('events.json', 'w', encoding='utf-8') as f:
+    with open("january.json", 'w', encoding='utf-8') as f:
         json.dump(events, f, ensure_ascii=False, indent=1)

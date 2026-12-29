@@ -1,35 +1,20 @@
-name: Update events
+name: January export
 on:
-  schedule:
-    - cron: '40 7 * * *'   # 09:40 зимой, 10:40 летом (Вильнюс)
-  workflow_dispatch:
   push:
-    paths: [scrape.py, requirements.txt, .github/workflows/update-events.yml]
+    branches: [january-export]
 permissions:
   contents: write
-  pages: write
-concurrency: update-events
 jobs:
-  update:
+  export:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+        with: {python-version: '3.12'}
       - run: pip install -r requirements.txt
       - run: python scrape.py
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git add events.json
-          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+      - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Update events"
-          git push
-          if [ "$GITHUB_REF_NAME" = "main" ]; then
-            gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
-          fi
+          git add january.json && git commit -m "January export" && git push
