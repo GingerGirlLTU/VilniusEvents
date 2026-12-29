@@ -22,7 +22,7 @@ MIN_EVENTS = 5      # меньше - считаем сбоем и старый �
 MONTHS = {m: i + 1 for i, m in enumerate(
     'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split())}
 MONTH_RE = '|'.join(MONTHS)
-LANG = r'(?:LT|RU|EN|BY|PL|UA|FR|DE)'
+LANG = r'(?:LT|RU|EN|BY|PL|UA|FR|DE|ES|IT|LV|EE)'
 DIGEST_LINE = re.compile(
     rf'^\W*({LANG}(?:/{LANG})*)\W*?\s+в\s+(\d{{1,2}}(?::\d\d)?)(?:\s*[-–]\s*(\d{{1,2}}(?::\d\d)?))?\s+(\S.*)$')
 DIGEST_HEAD = re.compile(rf'Ивенты на\s*#?(\d{{1,2}})\s*({MONTH_RE})', re.I)
@@ -136,6 +136,14 @@ def details(lines, posted):
         if x and x not in out['dates']:
             out['dates'].append(x)
 
+    # «28, 29 и 30 декабря»: в хэштегах бывает только первый показ
+    if out['dates']:
+        for days, mon in re.findall(rf'((?:\d{{1,2}}\s*,\s*)*\d{{1,2}}\s+и\s+\d{{1,2}})\s+({MONTH_RE})', text, re.I):
+            for d in re.findall(r'\d+', days):
+                x = guess_year(int(d), MONTHS[mon.lower()], posted)
+                if x and x not in out['dates']:
+                    out['dates'].append(x)
+
     m = re.search(r'⏰\D{0,3}(\d{1,2}:\d\d)(?:\s*[-–]\s*(\d{1,2}:\d\d))?', text)
     if m:
         out['time'] = norm_time(m[1], m[2])
@@ -145,10 +153,13 @@ def details(lines, posted):
         if m:
             out['venue'] = clean(m[1]).strip(' ,')
             break
+    city = None
     for _, links in lines:
         for _, u in links:
             if 'maps.google' in u and not out['address']:
                 q = (parse_qs(urlparse(u).query).get('q') or [''])[0]
+                m = re.search(r'(?:LT-)?\d{5}\s+([^\W\d]+)', q)
+                city = m[1] if m else None
                 parts = [p.strip() for p in q.split(',')]
                 keep = []
                 for p in parts:
@@ -159,10 +170,12 @@ def details(lines, posted):
                 out['address'] = clean(', '.join(keep)) or None
     # «Arena» -> «Arena Vilnius, Ozo g. 14»; просто «Vilnius» местом не считаем
     v, a = out['venue'], out['address']
-    if v and a and a.lower().startswith(v.lower()):
+    if v and a and not re.search(r'\d', v) and a.lower().startswith(v.lower()):
         out['venue'] = a
     if out['venue'] and out['venue'].lower() in ('vilnius', 'вильнюс', 'vilnius, lithuania'):
         out['venue'] = None
+    if out['venue'] and city and city not in ('Vilnius', 'Вильнюс') and city.lower() not in out['venue'].lower():
+        out['venue'] += f', {city}'
 
     rng = r'(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,]\d+)?))?\s*(?:€|евро)'
     m = re.search(r'(?:Цена|Стоимость)[^\d\n]{0,15}' + rng, text, re.I)
