@@ -303,9 +303,11 @@ def collect(today):
     def add(key, day, tm, title, lang, d):
         source = f'https://t.me/{CHANNEL}/{key}' if isinstance(key, int) else (f'https://telegra.ph/{key}' if key else None)
         mark = (d.get('info') or source or title, day, tm)
-        if mark in seen or not title:
+        # Одно событие бывает в двух постах: сверяем день, начало, место и начало названия
+        twin = (day, (tm or '')[:5], d.get('venue') or source, re.sub(r'\W', '', title.lower())[:14])
+        if mark in seen or twin in seen or not title:
             return
-        seen.add(mark)
+        seen.update((mark, twin))
         rows.append({
             'title': title, 'description': '', 'category': category(title), 'date': day.isoformat(),
             'time': tm or 'время по ссылке', 'venue': d.get('venue') or 'Место — по ссылке',
