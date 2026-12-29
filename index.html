@@ -850,7 +850,7 @@ loadEventsFromAPI();
                             </div>
                             <div style="display:flex;gap:8px;align-items:center;">
                                 ${showRegBtn ? `<button class="btn-register" data-reg-url="${regUrl || ''}">Зарегаться</button>` : ''}
-                                <button class="btn-book" onclick="bookEvent(${event.id})">Купить</button>
+                                ${event.ticket_url ? `<button class="btn-book" onclick="bookEvent(${event.id})">Купить</button>` : ''}
                             </div>
                         </div>
                     </div>
@@ -967,7 +967,7 @@ loadEventsFromAPI();
 📍 ${event.venue}
 💰 ${priceLabel(event, 'Бесплатно')}
 
-Хотите купить билет?
+${event.ticket_url ? 'Хотите купить билет?' : 'Открыть страницу события?'}
             `.trim();
             
             tg.showConfirm(message, (confirmed) => {
@@ -1005,10 +1005,20 @@ loadEventsFromAPI();
 
         function bookEvent(eventId) {
             const event = mockEvents.find(e => e.id === eventId);
-            tg.showAlert(`Покупка билета на "${event.title}" - функция в разработке!`);
-            
-            // Here you would integrate with your backend
-            // tg.sendData(JSON.stringify({ action: 'book', eventId }));
+            if (!event) return;
+            openLink(event.ticket_url || event.registration_url);
+        }
+
+        function openLink(url) {
+            if (!url) {
+                tg.showAlert('Ссылки нет. Смотри описание события.');
+            } else if (/^https?:\/\/t\.me\//.test(url) && tg.openTelegramLink) {
+                tg.openTelegramLink(url);
+            } else if (tg.openLink) {
+                tg.openLink(url);
+            } else {
+                window.open(url, '_blank');
+            }
         }
 
         // ── REGISTRATION ─────────────────────────────────────────────
@@ -1037,7 +1047,7 @@ loadEventsFromAPI();
             try { tg.HapticFeedback.impactOccurred('medium'); } catch {}
             if (url) {
                 triggerConfetti(e);
-                setTimeout(() => window.open(url, '_blank'), 300);
+                setTimeout(() => openLink(url), 300);
             } else {
                 tg.showAlert('Для регистрации смотри описание события или свяжись с организаторами.');
             }
