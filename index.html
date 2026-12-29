@@ -698,15 +698,37 @@
         const API_URL = 'https://vilnius-events-api.onrender.com';
 let mockEvents = [];
 
+function setEvents(list) {
+    mockEvents = list;
+    mockEvents.forEach(e => eventsById[e.id] = e);
+    filterEvents();
+}
+
+// Сначала events.json (работает без сервера), затем дополняем данными API
 async function loadEventsFromAPI() {
+    let local = [];
+    try {
+        const r = await fetch('events.json?t=' + Date.now());
+        if (r.ok) local = await r.json();
+        setEvents(local);
+    } catch (error) {
+        console.error('events.json:', error);
+    }
     try {
         const response = await fetch(`${API_URL}/api/events`);
-        mockEvents = await response.json();
-        mockEvents.forEach(e => eventsById[e.id] = e);
-        filterEvents();
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const remote = await response.json();
+        const key = e => `${e.title}|${e.date}`;
+        const known = new Set(local.map(key));
+        setEvents([...local, ...remote.filter(e => !known.has(key(e)))]);
     } catch (error) {
-        console.error('Error:', error);
+        console.error('API:', error);
     }
+}
+
+function priceLabel(e, free) {
+    if (e.price === 0) return free;
+    return e.price_text?.replace(' ', '\u00a0') || (e.price == null ? '€ ?' : `€${e.price}`);
 }
 
 loadEventsFromAPI();
@@ -824,7 +846,7 @@ loadEventsFromAPI();
                         </div>
                         <div class="event-price">
                             <div class="price-tag ${event.price === 0 ? 'price-free' : ''}">
-                                ${event.price === 0 ? 'FREE' : `€${event.price}`}
+                                ${priceLabel(event, 'FREE')}
                             </div>
                             <div style="display:flex;gap:8px;align-items:center;">
                                 ${showRegBtn ? `<button class="btn-register" data-reg-url="${regUrl || ''}">Зарегаться</button>` : ''}
@@ -943,7 +965,7 @@ loadEventsFromAPI();
 
 📅 ${formatDate(event.date)} в ${event.time}
 📍 ${event.venue}
-💰 ${event.price === 0 ? 'Бесплатно' : `€${event.price}`}
+💰 ${priceLabel(event, 'Бесплатно')}
 
 Хотите купить билет?
             `.trim();
