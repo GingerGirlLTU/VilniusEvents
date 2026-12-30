@@ -2626,7 +2626,7 @@
   "link": "https://t.me/dapamoga_channel/10644",
   "post": "https://t.me/dapamoga_channel/10644",
   "lang": "BY",
-  "note": "gal tas pats? @zhiznvlitve: Grand New York Christmas — рождественское чаепитие в стиле В",
+  "note": "",
   "kind": "dienos sąrašas",
   "also": [],
   "why": ""
@@ -2643,7 +2643,7 @@
   "link": "https://facebook.com/events/s/festive-new-york-afternoon-tea/1613523886704198/",
   "post": "https://t.me/zhiznvlitve/1656",
   "lang": "",
-  "note": "gal tas pats? @dapamoga_channel: Сьвяточнае служэньне Беларускай Эвангельскай Царквы ў Вільні",
+  "note": "",
   "kind": "savaitgalio sąrašas",
   "also": [],
   "why": ""
@@ -2948,7 +2948,7 @@
   "link": "https://t.me/zhiznvlitve",
   "post": "https://t.me/zhiznvlitve/1656",
   "lang": "",
-  "note": "gal tas pats? @afishavilnius: Рождественские гуляния: концерты, мастер-классы, Дед Мороз, ",
+  "note": "",
   "kind": "savaitgalio sąrašas",
   "also": [],
   "why": ""
@@ -2990,6 +2990,12 @@
     "title": "Цикл бесплатных вебинаров, посвящённых трудоустройству и карьерным возможностям в Литве",
     "post": "https://t.me/reforumspace/4626",
     "kind": "atskiras įrašas"
+   },
+   {
+    "channel": "afishavilnius",
+    "title": "Цикл из двух бесплатных вебинаров на русском языке о трудоустройстве в Литве",
+    "post": "https://t.me/afishavilnius/13566",
+    "kind": "programėlė"
    }
   ],
   "why": "ta pati nuoroda"
