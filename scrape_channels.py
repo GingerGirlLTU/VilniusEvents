@@ -225,25 +225,6 @@ def singles(channel, posts, lang, taken, skip=()):
             add(channel, d, tm, title_of(p), venue_in(channel, p), price_post(t), link_in(p['lines'], own), own, lang, kind='atskiras įrašas')
 
 
-def weekly(channel, today):
-    """То же название, день недели и время минимум в двух неделях подряд: продлеваем на две недели"""
-    groups = {}
-    for r in rows:
-        d = date.fromisoformat(r['date'])
-        if r['channel'] == channel and 'sąrašas' in r['kind'] and today - timedelta(days=24) <= d:
-            groups.setdefault((d.weekday(), r['time'][:5], r['title'][:14].lower()), []).append((d, r))
-    for (wd, tm, _), g in groups.items():
-        ds = {d for d, _r in g}
-        if len(ds) < 2 or max(ds) < today - timedelta(days=8):
-            continue
-        last = max(g, key=lambda x: x[0])[1]
-        for n in range(15):
-            d = today + timedelta(days=n)
-            if d.weekday() == wd and d not in ds and not any(
-                    r['channel'] == channel and r['date'] == d.isoformat() and r['time'][:5] == tm for r in rows):
-                rows.append({**last, 'date': d.isoformat(), 'kind': 'kas savaitę', 'note': 'spėjama pagal ankstesnes savaites, patikrinti'})
-
-
 def linked(channel, posts, links):
     for _, u in links:
         m = re.match(rf'https?://t\.me/{channel}/(\d+)', u)
@@ -285,7 +266,6 @@ def dapamoga(today):
             add(ch, day, tm, title[0].upper() + title[1:], venue, price_post(text_of(q)) if q else '',
                 link_in(q['lines'], own) if q else own, own, 'BY', kind='dienos sąrašas')
     singles(ch, main, 'BY', taken, digests)
-    weekly(ch, today)
 
 
 def reforum(today):
@@ -315,7 +295,6 @@ def reforum(today):
             add(ch, day, tm, title, (venue_in(ch, q) if q else '') or REFORUM, price_post(text_of(q)) if q else '',
                 link_in(q['lines'], own) if q else own, own, 'RU', kind='savaitės sąrašas')
     singles(ch, main, 'RU', taken, digests)
-    weekly(ch, today)
 
 
 def meta_dates(s, posted):
@@ -394,6 +373,84 @@ def zhizn(today):
             block = []
 
 
+GENERIC = {'teatras', 'vilnius', 'vilniaus', 'koncertų', 'salė', 'muziejus', 'gatvė', 'centras', 'prospektas', 'kultūros',
+           'namai', 'aikštė', 'parkas', 'viešoji', 'biblioteka', 'space', 'galerija', 'korpusas'}
+
+
+def flat(s):
+    return s.lower().translate(str.maketrans('оіўэёы', 'аиуееи'))
+
+
+def place(v):
+    """Место одинаково, если совпали улица с номером или собственное имя латиницей"""
+    keys = {(w[:6].lower(), n) for w, n in re.findall(r'([A-ZŽŠČĖĮŲŪ][a-zžščėįųūąę]{3,})\s*(?:g\.|gatvė|pr\.|prospektas)?\s*(\d+)', v)}
+    return keys | {w.lower() for w in re.findall(r'[A-Za-zŽŠČĖĮŲŪžščėįųūąę]{5,}', v) if w.lower() not in GENERIC}
+
+
+def quotes(s):
+    return [flat(q) for q in re.findall(r'[«"“„]([^»"”“]{4,})[»"”“]', s)]
+
+
+def same_event(q, r):
+    """'' - разные, иначе причина"""
+    if q['date'] != r['date'] or not q['time'] or q['time'][:5] != r['time'][:5]:
+        return ''
+    if q['channel'] == r['channel'] and not {q['kind'], r['kind']} & {'atskiras įrašas'}:
+        return ''
+    online = [x['venue'] and bool(re.search(r'internet|online|онлайн|анлайн|zoom', x['venue'], re.I)) for x in (q, r)]
+    if q['link'] == r['link'] and 't.me/' not in q['link']:
+        return 'ta pati nuoroda'
+    if not any(online) and place(q['venue']) & place(r['venue']):
+        return 'ta pati vieta ir laikas'
+    if any(SequenceMatcher(None, a, b).ratio() > .8 for a in quotes(q['title']) for b in quotes(r['title'])):
+        return 'tas pats pavadinimas'
+    if SequenceMatcher(None, flat(q['title']), flat(r['title'])).ratio() > .6:
+        return 'panašus pavadinimas'
+    stems = [{w[:8] for w in re.findall(r'[а-яёіў]{8,}', flat(x['title']))} for x in (q, r)]
+    if all(online) and stems[0] & stems[1]:
+        return 'internetu, ta pati tema'
+    return ''
+
+
+def main_channel(lo, hi):
+    """То, что уже показывает приложение"""
+    try:
+        ev = json.load(open('events.json', encoding='utf-8'))
+    except OSError:
+        return []
+    return [dict(channel='afishavilnius', date=e['date'], time='' if 'ссылке' in e['time'] else e['time'], title=e['title'],
+                 category=e['category'], venue='' if 'ссылке' in e['venue'] else e['venue'], city='', price=e['price_text'] or '',
+                 link=e['ticket_url'] or e['registration_url'] or '', post=e['source_url'] or '', lang=e['event_language'] or '',
+                 note='', kind='programėlė') for e in ev if lo <= e['date'] <= hi]
+
+
+def merge(items):
+    done = []
+    for r in items:
+        r.update(also=[], why='')
+        for q in done:
+            why = same_event(q, r)
+            if why:
+                q['also'].append({k: r[k] for k in ('channel', 'title', 'post', 'kind')})
+                q['why'] = q['why'] or why
+                q['venue'], q['price'] = q['venue'] or r['venue'], q['price'] or r['price']
+                if 't.me/' in q['link'] and 't.me/' not in r['link'] and r['link']:
+                    q['link'] = r['link']
+                stats['объединено'] += 1
+                break
+        else:
+            done.append(r)
+    # сомнительные: то же время, у одного нет места
+    out = [r for r in done if r['channel'] != 'afishavilnius']
+    for r in out:
+        for q in done:
+            if q is not r and q['channel'] != r['channel'] and q['date'] == r['date'] and r['time'] and q['time'][:5] == r['time'][:5] \
+                    and (not q['venue'] or not r['venue']):
+                r['note'] = (r['note'] + '; ' if r['note'] else '') + f"gal tas pats? @{q['channel']}: {q['title'][:60]}"
+                break
+    return out
+
+
 def main():
     today = datetime.now(ZoneInfo('Europe/Vilnius')).date()
     dapamoga(today)
@@ -406,15 +463,8 @@ def main():
     for r in rows:
         if lo <= r['date'] <= hi:
             keep.setdefault((r['channel'], r['date'], r['time'], r['title'][:30].lower()), r)
-    flat = lambda s: s.lower().translate(str.maketrans('оіўэё', 'аиуее'))
     out = sorted(keep.values(), key=lambda r: (r['date'], r['time'] or '99'))
-    for i, r in enumerate(out):
-        for q in out[:i]:
-            if q['date'] == r['date'] and q['time'][:5] == r['time'][:5] and q['time'] and q['channel'] != r['channel'] and (
-                    SequenceMatcher(None, flat(q['title']), flat(r['title'])).ratio() > .55
-                    or set(re.findall(r'[«"“](.{4,}?)[»"”]', flat(q['title']))) & set(re.findall(r'[«"“](.{4,}?)[»"”]', flat(r['title'])))):
-                r['note'] = (r['note'] + '; ' if r['note'] else '') + f"galimas dublikatas: @{q['channel']}"
-                break
+    out = merge(out + main_channel(lo, hi))
     print(dict(stats))
     print(len(out), Counter(r['channel'] for r in out), 'будущих:', Counter(r['channel'] for r in out if r['date'] >= today.isoformat()))
     json.dump(out, open('channels_test.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
