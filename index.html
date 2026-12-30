@@ -287,8 +287,8 @@
 
         .language-flag {
             position: absolute;
-            top: 12px;
-            right: 12px;
+            top: 19px;
+            right: 58px;
             font-size: 20px;
             line-height: 1;
             filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
@@ -368,15 +368,36 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
             padding-top: 16px;
             border-top: 1px solid var(--border-subtle);
         }
+
+        /* Кнопки: в одну строку с ценой, а если не помещаются - ниже, поровну */
+        .event-actions {
+            display: flex;
+            gap: 8px;
+            flex: 1 1 auto;
+            justify-content: flex-end;
+        }
+
+        .event-actions .btn-book,
+        .event-actions .btn-register {
+            padding: 10px 16px;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .event-actions.two { flex-basis: 100%; }
+        .event-actions.two > button { flex: 1 1 0; padding: 12px 8px; }
 
         .price-tag {
             font-size: 24px;
             font-weight: 800;
             font-family: 'Syne', sans-serif;
             color: var(--accent-yellow);
+            white-space: nowrap;
         }
 
         .price-free {
@@ -414,7 +435,7 @@
             right: 0;
             background: var(--bg-secondary);
             border-top: 1px solid var(--border-subtle);
-            padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+            padding: 12px 8px calc(12px + env(safe-area-inset-bottom));
             display: flex;
             justify-content: space-around;
             align-items: center;
@@ -429,7 +450,9 @@
             gap: 6px;
             cursor: pointer;
             transition: all 0.3s ease;
-            padding: 8px 16px;
+            flex: 1 1 0;
+            min-width: 0;
+            padding: 8px 2px;
             border-radius: 12px;
         }
 
@@ -848,7 +871,7 @@ loadEventsFromAPI();
                             <div class="price-tag ${event.price === 0 ? 'price-free' : ''}">
                                 ${priceLabel(event, 'FREE')}
                             </div>
-                            <div style="display:flex;gap:8px;align-items:center;">
+                            <div class="event-actions ${showRegBtn && event.ticket_url ? 'two' : ''}">
                                 ${showRegBtn ? `<button class="btn-register" data-reg-url="${regUrl || ''}">Зарегаться</button>` : ''}
                                 ${event.ticket_url ? `<button class="btn-book" onclick="bookEvent(${event.id})">Купить</button>` : ''}
                             </div>
