@@ -393,14 +393,15 @@ def quotes(s):
 
 def same_event(q, r):
     """'' - разные, иначе причина"""
-    if q['date'] != r['date'] or not q['time'] or q['time'][:5] != r['time'][:5]:
+    both = bool(q['time'] and r['time'])
+    if q['date'] != r['date'] or (both and q['time'][:5] != r['time'][:5]):
         return ''
     if q['channel'] == r['channel'] and not {q['kind'], r['kind']} & {'atskiras įrašas'}:
         return ''
     online = [x['venue'] and bool(re.search(r'internet|online|онлайн|анлайн|zoom', x['venue'], re.I)) for x in (q, r)]
     if q['link'] == r['link'] and 't.me/' not in q['link']:
         return 'ta pati nuoroda'
-    if not any(online) and place(q['venue']) & place(r['venue']):
+    if both and not any(online) and place(q['venue']) & place(r['venue']):
         return 'ta pati vieta ir laikas'
     if any(SequenceMatcher(None, a, b).ratio() > .8 for a in quotes(q['title']) for b in quotes(r['title'])):
         return 'tas pats pavadinimas'
@@ -415,8 +416,8 @@ def same_event(q, r):
 def main_channel(lo, hi):
     """То, что уже показывает приложение"""
     try:
-        ev = json.load(open('events.json', encoding='utf-8'))
-    except OSError:
+        ev = json.loads(get('https://gingergirlltu.github.io/VilniusEvents/events.json') or '')
+    except ValueError:
         return []
     return [dict(channel='afishavilnius', date=e['date'], time='' if 'ссылке' in e['time'] else e['time'], title=e['title'],
                  category=e['category'], venue='' if 'ссылке' in e['venue'] else e['venue'], city='', price=e['price_text'] or '',
@@ -440,14 +441,7 @@ def merge(items):
                 break
         else:
             done.append(r)
-    # сомнительные: то же время, у одного нет места
     out = [r for r in done if r['channel'] != 'afishavilnius']
-    for r in out:
-        for q in done:
-            if q is not r and q['channel'] != r['channel'] and q['date'] == r['date'] and r['time'] and q['time'][:5] == r['time'][:5] \
-                    and (not q['venue'] or not r['venue']):
-                r['note'] = (r['note'] + '; ' if r['note'] else '') + f"gal tas pats? @{q['channel']}: {q['title'][:60]}"
-                break
     return out
 
 
