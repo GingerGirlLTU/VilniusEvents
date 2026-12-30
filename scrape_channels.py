@@ -364,7 +364,7 @@ def zhizn(today):
                 continue
             title = strip_icons(block[0])
             segs = re.split(r';|,\s*(?=\d{1,2}[\d.–-]*\s*/)', m[1])
-            if len(segs) > 1 and not re.match(r'^\s*\d{1,2}\.\d\d', segs[1]):
+            if len(segs) > 1 and not re.match(r'^\s*[\d–—-]{0,3}\d{1,2}\.\d\d', segs[1]):
                 segs = [m[1]]
             tail = [x.strip() for x in re.split(r'\s+/\s*|\s*/\s+', segs[-1])]
             nxt = next(((t, u) for _, ls in L[i + 1:i + 3] for t, u in ls), None)
