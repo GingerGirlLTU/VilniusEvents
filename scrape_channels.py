@@ -26,6 +26,8 @@ CITIES = [(r'\bKaun(?:as|e)\b|Каунас|Каўнас', 'Kaunas'), (r'Klaipėd
           (r'\bTrakai|Trakų kultūros|Тракай', 'Trakai'), (r'Šiauli|Шяуля', 'Šiauliai'), (r'Panevėž|Паневеж', 'Panevėžys'),
           (r'Kernav|Кернав', 'Kernavė'), (r'Palang', 'Palanga')]
 NOISE = r'аптэк|аптек|граф[иі]к работы|граф[іи]к працы|\bпамёр|смерць|умер|соболезн|спачуван|коворкинг будет закрыт|хотите принять участие'
+# Не показываем: плетение сетей и митинги
+HIDDEN = r'маскіравальн|маскировочн|м[іи]т[иы]нг'
 WEAK = r'аншлаг|^друзья|^сябры|^привет|^хотите|^падарунак|^упершыню|^впервые'
 CATS = [('club', ['вечеринк', 'дискотэк', 'дискотек', 'party', 'dj']),
         ('theater', ['спектакл', 'тэатр', 'театр', 'балет', 'читка пьес', 'опера', 'ледовое шоу']),
@@ -177,6 +179,9 @@ rows = []
 
 def add(channel, day, tm, title, venue='', price='', link='', post='', lang='', note='', kind=''):
     if not title or not day:
+        return
+    if channel == 'dapamoga_channel' and re.search(HIDDEN, title, re.I):
+        stats[f'{channel}: скрыто по решению'] += 1
         return
     city = next((c for k, c in CITIES if re.search(k, venue + ' ' + title)), '')
     rows.append(dict(channel=channel, date=day.isoformat(), time=tm or '', title=title, category=category(title), venue=venue,
