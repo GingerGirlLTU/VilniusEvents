@@ -354,7 +354,7 @@ def zhizn(today):
             nxt = next(((t, u) for _, ls in L[i + 1:i + 3] for t, u in ls), None)
             own = f'https://t.me/{ch}/{pid}'
             extra = [x for x in tail[1:] if not re.search(r'разное время|(?<!\d)\d{1,2}:\d\d', x) and not re.match(r'^(?:с\s+|до\s+|по\s+)?\d{1,2}(?::\d\d)?(?:\s|$|[-–—])', x) or re.search(r'€', x)]
-            venue = next((x for x in extra if not re.search(r'€|свободн|бесплатн|на (?:лит|англ|рус)|для детей|детям|оплата|билет|донат', x, re.I)), '')
+            venue = next((x for x in extra if not re.search(r'€|свободн|бесплатн|на (?:лит|англ|рус)|для детей|детям|оплата|билет|донат|занят|практику', x, re.I)), '')
             for seg in segs:
                 parts = [x.strip() for x in re.split(r'\s+/\s*|\s*/\s+', seg)]
                 ds = meta_dates(parts[0], p['posted'])
@@ -363,6 +363,8 @@ def zhizn(today):
                     print('  дата?', s[:120])
                 tp = parts[1] if len(parts) > 1 else ''
                 rngs = re.findall(r'(\d{1,2}:\d\d)(?:\s*[-–—]\s*(\d{1,2}:\d\d))?', tp) or [(None, None)]
+                # «с 18:00, dj-сеты с 00:00»: ночное продолжение, а не второй сеанс
+                rngs = [x for n, x in enumerate(rngs) if not n or norm_time(x[0]) > norm_time(rngs[0][0])]
                 note = ''
                 if len(ds) > 1 and len(rngs) > 1:
                     rngs, note = [(None, None)], 'laikai: ' + tp
@@ -370,7 +372,7 @@ def zhizn(today):
                     for a, b in rngs:
                         add(ch, d, norm_time(a, b) if a else '', title, strip_icons(venue), price_in(m[1]),
                             safe_url(nxt[1]) if nxt else own, own, '', note, kind='savaitgalio sąrašas')
-            block = []
+            block = block[:1]          # у одного события может быть несколько строк с датами
 
 
 GENERIC = {'teatras', 'vilnius', 'vilniaus', 'koncertų', 'salė', 'muziejus', 'gatvė', 'centras', 'prospektas', 'kultūros',
@@ -396,6 +398,8 @@ def same_event(q, r):
     both = bool(q['time'] and r['time'])
     if q['date'] != r['date'] or (both and q['time'][:5] != r['time'][:5]):
         return ''
+    if both and q['channel'] == r['channel'] and flat(q['title'])[:12] == flat(r['title'])[:12]:
+        return 'повтор в канале'
     if q['channel'] == r['channel'] and not {q['kind'], r['kind']} & {'atskiras įrašas'}:
         return ''
     online = [x['venue'] and bool(re.search(r'internet|online|онлайн|анлайн|zoom', x['venue'], re.I)) for x in (q, r)]
@@ -426,6 +430,7 @@ def merge(items):
                 if 't.me/' in q['link'] and 't.me/' not in r['link'] and r['link']:
                     q['link'] = r['link']
                 stats['объединено'] += 1
+                print('  =', r['date'], r['time'], r['channel'], '|', r['title'][:45], '=>', q['channel'], '|', q['title'][:45], '|', why)
                 break
         else:
             done.append(r)
