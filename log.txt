@@ -1,0 +1,7 @@
+dapamoga_channel: постов 223
+Vilnius_Belarus: постов 16
+zhiznvlitve: постов 32
+  дата? (21.11 /18:30 / ресторан Veranda / регистрация обязательна)
+reforumspace: постов 91
+{'dapamoga_channel: услуги пропущены': 32, 'dapamoga_channel: повторный анонс': 60, 'zhiznvlitve: подборок': 8, 'zhiznvlitve: дата не распознана': 1, 'reforumspace: повторный анонс': 43}
+226 Counter({'zhiznvlitve': 110, 'dapamoga_channel': 80, 'reforumspace': 33, 'Vilnius_Belarus': 3}) будущих: Counter({'dapamoga_channel': 10, 'reforumspace': 5, 'zhiznvlitve': 2})
