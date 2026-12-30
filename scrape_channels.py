@@ -22,9 +22,11 @@ WEEK = [('понедельник', 'панядзел'), ('вторник', 'аў
         ('пятниц', 'пятніц'), ('суббот', 'субот'), ('воскресень', 'нядзел')]
 CASTLE = 'Беларускі Замак, Naujoji Riovonių g. 10'
 REFORUM = 'Reforum Space Vilnius, Užupio g. 14'
-CITIES = {'Kaun': 'Kaunas', 'Каунас': 'Kaunas', 'Klaip': 'Klaipėda', 'Клайпед': 'Klaipėda', 'Trak': 'Trakai',
-          'Тракай': 'Trakai', 'Šiaul': 'Šiauliai', 'Шяуля': 'Šiauliai', 'Panev': 'Panevėžys', 'Паневеж': 'Panevėžys',
-          'Kernav': 'Kernavė', 'Palang': 'Palanga'}
+CITIES = [(r'\bKaun(?:as|e)\b|Каунас|Каўнас', 'Kaunas'), (r'Klaipėd|Клайпед', 'Klaipėda'),
+          (r'\bTrakai|Trakų kultūros|Тракай', 'Trakai'), (r'Šiauli|Шяуля', 'Šiauliai'), (r'Panevėž|Паневеж', 'Panevėžys'),
+          (r'Kernav|Кернав', 'Kernavė'), (r'Palang', 'Palanga')]
+NOISE = r'аптэк|аптек|граф[иі]к работы|граф[іи]к працы|\bпамёр|смерць|умер|соболезн|спачуван|коворкинг будет закрыт|хотите принять участие'
+WEAK = r'аншлаг|^друзья|^сябры|^привет|^хотите|^падарунак|^упершыню|^впервые'
 CATS = [('club', ['вечеринк', 'дискотэк', 'дискотек', 'party', 'dj']),
         ('theater', ['спектакл', 'тэатр', 'театр', 'балет', 'читка пьес', 'опера', 'ледовое шоу']),
         ('concert', ['концерт', 'канцэрт', 'джаз', 'jazz', 'музык', 'гурт', 'show', 'песн']),
@@ -107,6 +109,20 @@ def price_in(s):
     return ''
 
 
+def price_post(t):
+    lines = [l for l in t.split('\n') if re.search(r'вход|[ўу]ваход|цена|кошт|стоимост|🎟|🎫|💶|💰|взнос|узнос|донейшн|донат', l, re.I)]
+    s = '\n'.join(lines)
+    if re.search(r'вход свободн|[ўу]ваход вольн|вольны [ўу]ваход', s, re.I):
+        return 'nemokamai'
+    m = re.search(r'донейшн\D{0,15}(\d+)\D{1,6}(\d+)', s)
+    if m:
+        return f'auka {m[1]}–{m[2]} €'
+    p = price_in(s)
+    if p[:1].isdigit() and float(re.match(r'[\d.,]+', p)[0].rstrip('.,').replace(',', '.')) > 300:
+        return ''
+    return p or ('nemokamai' if price_in(t) == 'nemokamai' else '')
+
+
 def link_in(lines, own):
     urls = [(clean(t), safe_url(u)) for _, ls in lines for t, u in ls]
     urls = [(t, u) for t, u in urls if u and not re.search(r't\.me/|maps\.|instagram\.com|youtube|threads|tiktok|dapamoga\.org/be/don', u)]
@@ -130,17 +146,30 @@ def venue_in(channel, p):
 
 
 def title_of(p):
+    pre = rf'^(?:и\s+|і\s+)?\d[\d,иі\s–-]*\s*(?:{MON})\s*,?\s*(?:[вауў]\s+)?(?:\d{{1,2}}[.:]\d\d)?\s*(?:CET)?\s*[—–-]?\s*'
+    best = ''
     for l, _ in p['lines']:
         s = strip_icons(l)
-        s = re.sub(rf'^(?:Сегодня|Сёння|Завтра|Заўтра)[,!]?\s*', '', s, flags=re.I)
-        s = re.sub(rf'^(?:[\d,иі\s–-]+)\s*(?:{MON})\s*,?\s*(?:[вауў]\s+)?(?:\d{{1,2}}[.:]\d\d)?\s*(?:CET)?\s*', '', s, flags=re.I)
-        s = re.sub(r'^(?:в\s+)?Reforum Spaces?(?: Vilnius)?\s+(?:состоится|пройд[её]т|приглашает вас посетить|приглашает(?: вас)? на|проводит)\s*', '', s, flags=re.I)
+        s = re.sub(r'^(?:Сегодня|Сёння|Завтра|Заўтра)[,!]?\s*', '', s, flags=re.I)
+        for _i in range(3):
+            s = re.sub(pre, '', s, flags=re.I)
+        m = re.search(r'(?:приглаша\w+|запраша\w+)(?:\s+(?:вас|всех желающих|усіх))?\s+(?:присоединиться к|на)\s+(.{8,})', s, re.I)
+        if m and (len(s) > 70 or 'Reforum' in s[:20]):
+            s = m[1]
+        s = re.sub(r'^(?:в\s+)?Reforum Spaces?(?: Vilnius)?\s+(?:состоится|пройд[её]т|приглашает вас посетить|проводит)\s*', '', s, flags=re.I)
         s = re.sub(r'^(?:состоится|пройд[её]т)\s+', '', s, flags=re.I)
         s = re.split(r'(?<=[^\d\s]{3})[.!?](?:\s|$)', s)[0].strip(' ,.–-')
-        if len(s) > 8:
-            s = s[0].upper() + s[1:]
-            return s if len(s) <= 120 else s[:120].rsplit(' ', 1)[0] + '…'
-    return ''
+        if len(s) <= 8:
+            continue
+        s = s[0].upper() + s[1:]
+        s = s if len(s) <= 120 else s[:120].rsplit(' ', 1)[0] + '…'
+        if not re.search(WEAK, s, re.I):
+            return s
+        best = best or s
+        q = re.search(r'(?:спектакл\w+\s+)?«[^»]{4,}»', text_of(p))
+        if q:
+            return q[0][0].upper() + q[0][1:]
+    return best
 
 
 rows = []
@@ -149,9 +178,7 @@ rows = []
 def add(channel, day, tm, title, venue='', price='', link='', post='', lang='', note='', kind=''):
     if not title or not day:
         return
-    city = next((c for k, c in CITIES.items() if k in venue or k in title), '')
-    if 'Trakų' in venue:
-        city = ''
+    city = next((c for k, c in CITIES if re.search(k, venue + ' ' + title)), '')
     rows.append(dict(channel=channel, date=day.isoformat(), time=tm or '', title=title, category=category(title), venue=venue,
                      city=city, price=price, link=link or post, post=post, lang=lang, note=note, kind=kind))
 
@@ -164,6 +191,9 @@ def singles(channel, posts, lang, taken, skip=()):
         if not p or pid in skip:
             continue
         t = text_of(p)
+        if re.search(NOISE, t, re.I):
+            stats[f'{channel}: не событие'] += 1
+            continue
         if not re.search(r'запраша|приглаша|состоится|пройд[её]т|адбудзецца|пройдзе|присоединяйт|прыходзьце|приходите|📍|🎟|🎫|ждем|ждём', t, re.I):
             continue
         marked = '\n'.join(l for l, _ in p['lines'] if re.search(r'[📅🗓📆]|Дат[аы]\s*:|Калі\s*:|Когда\s*:', l))
@@ -178,34 +208,35 @@ def singles(channel, posts, lang, taken, skip=()):
             continue
         for d in ds:
             k = (d, tm[:5])
+            same = (d, title_of(p)[:40].lower())
+            if same in done:
+                stats[f'{channel}: старое время'] += 1
+                continue
             if k in taken or k in done:
                 stats[f'{channel}: повторный анонс'] += 1
                 continue
-            done[k] = 1
+            done[k] = done[same] = 1
             own = f'https://t.me/{channel}/{pid}'
-            add(channel, d, tm, title_of(p), venue_in(channel, p), price_in(t), link_in(p['lines'], own), own, lang, kind='atskiras įrašas')
+            add(channel, d, tm, title_of(p), venue_in(channel, p), price_post(t), link_in(p['lines'], own), own, lang, kind='atskiras įrašas')
 
 
-def weekly(channel, posts, lang, today, taken):
-    """«Кожны аўторак і чацвер а 20:00», «каждое воскресенье в 11.00»: ближайшие две недели"""
-    seen = set()
-    for pid in sorted(posts, reverse=True):
-        p = posts[pid]
-        if not p or p['posted'] < today - timedelta(days=21):
+def weekly(channel, today):
+    """То же название, день недели и время минимум в двух неделях подряд: продлеваем на две недели"""
+    groups = {}
+    for r in rows:
+        d = date.fromisoformat(r['date'])
+        if r['channel'] == channel and 'sąrašas' in r['kind'] and today - timedelta(days=24) <= d:
+            groups.setdefault((d.weekday(), r['time'][:5], r['title'][:14].lower()), []).append((d, r))
+    for (wd, tm, _), g in groups.items():
+        ds = {d for d, _r in g}
+        if len(ds) < 2 or max(ds) < today - timedelta(days=8):
             continue
-        for l, _ in p['lines']:
-            m = re.search(r'(?:кожн|кажд)\w+\s+([^.!?\n]{3,60}?)\s+(?:а|в|ў|у)\s+(\d{1,2}[.:]\d\d)', l, re.I)
-            if not m:
-                continue
-            wd = [i for i, ws in enumerate(WEEK) if any(w in m[1].lower() for w in ws)]
-            tm = norm_time(m[2].replace('.', ':'))
-            for n in range(15):
-                d = today + timedelta(days=n)
-                if d.weekday() in wd and (d, tm[:5]) not in taken and (d, tm) not in seen:
-                    seen.add((d, tm))
-                    own = f'https://t.me/{channel}/{pid}'
-                    add(channel, d, tm, title_of(p), venue_in(channel, p), price_in(text_of(p)), link_in(p['lines'], own), own, lang,
-                        'kartojasi kas savaitę, prieš eidama patikrink', 'kas savaitę')
+        last = max(g, key=lambda x: x[0])[1]
+        for n in range(15):
+            d = today + timedelta(days=n)
+            if d.weekday() == wd and d not in ds and not any(
+                    r['channel'] == channel and r['date'] == d.isoformat() and r['time'][:5] == tm for r in rows):
+                rows.append({**last, 'date': d.isoformat(), 'kind': 'kas savaitę', 'note': 'spėjama pagal ankstesnes savaites, patikrinti'})
 
 
 def linked(channel, posts, links):
@@ -241,15 +272,15 @@ def dapamoga(today):
             tm = norm_time(m[1].replace('.', ':'), m[2] and m[2].replace('.', ':'))
             title = strip_icons(m[3])
             venue = CASTLE if 'Замк' in m[3] else (venue_in(ch, q) if q else '')
-            pl = re.search(r'\bна (Плошчы .+)$', title)
-            venue = pl[1] if pl else venue
+            if re.search(r'\s+на Плошчы Вінцаса Кудзіркі$', title):
+                title, venue = re.sub(r'\s+на Плошчы.+$', '', title), 'Vinco Kudirkos aikštė'
             title = re.sub(r'\s+[уў] Беларускім Замку', '', title)
             own = f'https://t.me/{ch}/{k or pid}'
             taken.add((day, tm[:5]))
-            add(ch, day, tm, title[0].upper() + title[1:], venue, price_in(text_of(q)) if q else '',
+            add(ch, day, tm, title[0].upper() + title[1:], venue, price_post(text_of(q)) if q else '',
                 link_in(q['lines'], own) if q else own, own, 'BY', kind='dienos sąrašas')
     singles(ch, main, 'BY', taken, digests)
-    weekly(ch, main, 'BY', today, taken)
+    weekly(ch, today)
 
 
 def reforum(today):
@@ -276,10 +307,10 @@ def reforum(today):
             tm = norm_time(m[1].replace('.', ':'))
             own = f'https://t.me/{ch}/{k or pid}'
             taken.add((day, tm[:5]))
-            add(ch, day, tm, title, (venue_in(ch, q) if q else '') or REFORUM, price_in(text_of(q)) if q else '',
+            add(ch, day, tm, title, (venue_in(ch, q) if q else '') or REFORUM, price_post(text_of(q)) if q else '',
                 link_in(q['lines'], own) if q else own, own, 'RU', kind='savaitės sąrašas')
     singles(ch, main, 'RU', taken, digests)
-    weekly(ch, main, 'RU', today, taken)
+    weekly(ch, today)
 
 
 def meta_dates(s, posted):
@@ -332,26 +363,29 @@ def zhizn(today):
                 stats[f'{ch}: блок без названия'] += 1
                 continue
             title = strip_icons(block[0])
-            segs = m[1].split(';')
+            segs = re.split(r';|,\s*(?=\d{1,2}[\d.–-]*\s*/)', m[1])
             if len(segs) > 1 and not re.match(r'^\s*\d{1,2}\.\d\d', segs[1]):
                 segs = [m[1]]
-            tail = [x.strip() for x in segs[-1].split(' / ')]
+            tail = [x.strip() for x in re.split(r'\s+/\s*|\s*/\s+', segs[-1])]
             nxt = next(((t, u) for _, ls in L[i + 1:i + 3] for t, u in ls), None)
             own = f'https://t.me/{ch}/{pid}'
-            extra = [x for x in tail[1:] if not re.match(r'^(?:с\s+|до\s+|по\s+)?\d{1,2}(?::\d\d)?(?:\s|$|[-–—])', x) or re.search(r'€', x)]
+            extra = [x for x in tail[1:] if not re.search(r'разное время|(?<!\d)\d{1,2}:\d\d', x) and not re.match(r'^(?:с\s+|до\s+|по\s+)?\d{1,2}(?::\d\d)?(?:\s|$|[-–—])', x) or re.search(r'€', x)]
             venue = next((x for x in extra if not re.search(r'€|свободн|бесплатн|на (?:лит|англ|рус)|для детей|детям|оплата|билет|донат', x, re.I)), '')
             for seg in segs:
-                parts = [x.strip() for x in seg.split(' / ')]
+                parts = [x.strip() for x in re.split(r'\s+/\s*|\s*/\s+', seg)]
                 ds = meta_dates(parts[0], p['posted'])
                 if not ds:
                     stats[f'{ch}: дата не распознана'] += 1
                     print('  дата?', s[:120])
                 tp = parts[1] if len(parts) > 1 else ''
                 rngs = re.findall(r'(\d{1,2}:\d\d)(?:\s*[-–—]\s*(\d{1,2}:\d\d))?', tp) or [(None, None)]
+                note = ''
+                if len(ds) > 1 and len(rngs) > 1:
+                    rngs, note = [(None, None)], 'laikai: ' + tp
                 for d in ds:
                     for a, b in rngs:
                         add(ch, d, norm_time(a, b) if a else '', title, strip_icons(venue), price_in(m[1]),
-                            safe_url(nxt[1]) if nxt else own, own, '', kind='savaitgalio sąrašas')
+                            safe_url(nxt[1]) if nxt else own, own, '', note, kind='savaitgalio sąrašas')
             block = []
 
 
@@ -360,7 +394,6 @@ def main():
     dapamoga(today)
     posts = load('Vilnius_Belarus', today)
     singles('Vilnius_Belarus', posts, 'BY', set())
-    weekly('Vilnius_Belarus', posts, 'BY', today, set())
     zhizn(today)
     reforum(today)
     lo, hi = (today - timedelta(days=PAST)).isoformat(), (today + timedelta(days=AHEAD)).isoformat()
@@ -368,12 +401,13 @@ def main():
     for r in rows:
         if lo <= r['date'] <= hi:
             keep.setdefault((r['channel'], r['date'], r['time'], r['title'][:30].lower()), r)
+    flat = lambda s: s.lower().translate(str.maketrans('оіўэё', 'аиуее'))
     out = sorted(keep.values(), key=lambda r: (r['date'], r['time'] or '99'))
     for i, r in enumerate(out):
         for q in out[:i]:
             if q['date'] == r['date'] and q['time'][:5] == r['time'][:5] and q['time'] and q['channel'] != r['channel'] and (
-                    SequenceMatcher(None, q['title'].lower(), r['title'].lower()).ratio() > .55
-                    or set(re.findall(r'[«"“](.{4,}?)[»"”]', q['title'].lower())) & set(re.findall(r'[«"“](.{4,}?)[»"”]', r['title'].lower()))):
+                    SequenceMatcher(None, flat(q['title']), flat(r['title'])).ratio() > .55
+                    or set(re.findall(r'[«"“](.{4,}?)[»"”]', flat(q['title']))) & set(re.findall(r'[«"“](.{4,}?)[»"”]', flat(r['title'])))):
                 r['note'] = (r['note'] + '; ' if r['note'] else '') + f"galimas dublikatas: @{q['channel']}"
                 break
     print(dict(stats))
