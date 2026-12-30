@@ -2,5 +2,5 @@ dapamoga_channel: постов 223
 Vilnius_Belarus: постов 16
 zhiznvlitve: постов 32
 reforumspace: постов 91
-{'dapamoga_channel: скрыто по решению': 34, 'dapamoga_channel: услуги пропущены': 32, 'dapamoga_channel: не событие': 6, 'dapamoga_channel: повторный анонс': 55, 'dapamoga_channel: старое время': 4, 'zhiznvlitve: подборок': 8, 'reforumspace: не событие': 3, 'reforumspace: повторный анонс': 40, 'reforumspace: старое время': 4}
-190 Counter({'zhiznvlitve': 105, 'dapamoga_channel': 51, 'reforumspace': 31, 'Vilnius_Belarus': 3}) будущих: Counter({'dapamoga_channel': 8, 'reforumspace': 5, 'zhiznvlitve': 3})
+{'dapamoga_channel: скрыто по решению': 34, 'dapamoga_channel: услуги пропущены': 32, 'dapamoga_channel: не событие': 6, 'dapamoga_channel: повторный анонс': 55, 'dapamoga_channel: старое время': 4, 'zhiznvlitve: подборок': 8, 'reforumspace: не событие': 3, 'reforumspace: повторный анонс': 40, 'reforumspace: старое время': 4, 'объединено': 13}
+171 Counter({'zhiznvlitve': 102, 'dapamoga_channel': 45, 'reforumspace': 22, 'Vilnius_Belarus': 2}) будущих: Counter({'zhiznvlitve': 3, 'dapamoga_channel': 2, 'reforumspace': 1})
