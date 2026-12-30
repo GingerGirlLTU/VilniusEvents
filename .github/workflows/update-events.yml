@@ -1,10 +1,13 @@
 name: Update events
 on:
   schedule:
-    - cron: '40 7 * * *'   # 09:40 зимой, 10:40 летом (Вильнюс)
+    # GitHub иногда пропускает запуск, поэтому три попытки в день (время UTC, в Вильнюсе +2/+3)
+    - cron: '23 5 * * *'
+    - cron: '47 8 * * *'
+    - cron: '13 15 * * *'
   workflow_dispatch:
   push:
-    paths: [scrape.py, requirements.txt, .github/workflows/update-events.yml]
+    paths: [scrape.py, scrape_channels.py, requirements.txt, .github/workflows/update-events.yml]
 permissions:
   contents: write
   pages: write

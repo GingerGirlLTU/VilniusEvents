@@ -2,6 +2,7 @@
 
 Ключи Telegram и база данных не нужны. Запускается каждый день через GitHub Actions.
 """
+import html
 import json
 import re
 import sys
@@ -27,7 +28,7 @@ DIGEST_LINE = re.compile(
     rf'^\W*({LANG}(?:/{LANG})*)\W*?\s+в\s+(\d{{1,2}}(?::\d\d)?)(?:\s*[-–]\s*(\d{{1,2}}(?::\d\d)?))?\s+(\S.*)$')
 DIGEST_HEAD = re.compile(rf'Ивенты на\s*#?(\d{{1,2}})\s*({MONTH_RE})', re.I)
 TICKET_HOSTS = ('bilietai.lt', 'kakava.lt', 'paysera.com', 'tiketa.lt', 'ticketmarket', 'eventbrite',
-                'teatrobilietai', 'piletilevi', 'ticketshop', 'zalgirioarena')
+                'teatrobilietai', 'piletilevi', 'ticketshop', 'zalgirioarena', 'fienta.com', 'feverup.com', 'bilietai.organum.lt')
 CATEGORIES = [
     ('other', ['подкаст']),
     ('theater', ['спектакл', 'театр', 'пьес']),
@@ -58,6 +59,7 @@ def clean(s):
 
 
 def safe_url(u):
+    u = html.unescape(u or '')
     if not u or not re.match(r'https?://', u):
         return None
     return u.replace('"', '%22').replace("'", '%27').replace('<', '%3C').replace('>', '%3E').replace(' ', '%20')
@@ -247,8 +249,8 @@ def load_telegraph(slug):
 def collect(today):
     posts, before = {}, ''
     for _ in range(PAGES):
-        html = get(f'https://t.me/s/{CHANNEL}{before}')
-        page = parse_page(html) if html else {}
+        page_html = get(f'https://t.me/s/{CHANNEL}{before}')
+        page = parse_page(page_html) if page_html else {}
         if not page:
             break
         posts.update(page)
@@ -289,8 +291,8 @@ def collect(today):
         lines, posted = None, today
         if isinstance(key, int):
             if key not in posts:
-                html = get(f'https://t.me/s/{CHANNEL}?before={key + 1}')
-                posts.update({k: v for k, v in (parse_page(html) if html else {}).items() if k not in posts})
+                page_html = get(f'https://t.me/s/{CHANNEL}?before={key + 1}')
+                posts.update({k: v for k, v in (parse_page(page_html) if page_html else {}).items() if k not in posts})
             if posts.get(key):
                 lines, posted = posts[key]['lines'], posts[key]['posted']
         elif key:
@@ -330,6 +332,10 @@ def collect(today):
             if today <= day <= last and (pid, day) not in in_digest and (d['time'] or d['venue']):
                 add(pid, day, d['time'], titles.get(pid) or short_title(p['lines']), d['lang'], d)
 
+    return rows
+
+
+def finish(rows):
     rows.sort(key=lambda r: (r['date'], r['time']))
     for i, r in enumerate(rows):
         # постоянный номер, чтобы избранное не сбивалось после обновления
@@ -343,6 +349,10 @@ def collect(today):
 if __name__ == '__main__':
     now = datetime.now(ZoneInfo('Europe/Vilnius')).date()
     events = collect(now)
+    if len(events) >= MIN_EVENTS:
+        import scrape_channels
+        events = scrape_channels.extend(events, now)
+    events = finish(events)
     print(f'Событий: {len(events)}', sorted(Counter(e['date'] for e in events).items()))
     print('Без места:', sum('по ссылке' in e['venue'] for e in events),
           'без цены:', sum(e['price'] is None and not e['price_text'] for e in events))
